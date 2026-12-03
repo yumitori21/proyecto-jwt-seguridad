@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Acceso seguro con JWT | Seguridad en el desarrollo de software</title>
+  <style>
+    :root { --azul: #1f4e79; --gris: #f3f5f8; --borde: #d6dbe3; --rojo: #b42318; --verde: #1a7f37; }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--gris); color: #1d2430; }
+    header { background: var(--azul); color: #fff; padding: 18px 24px; }
+    header h1 { margin: 0; font-size: 1.25rem; }
+    header p { margin: 4px 0 0; opacity: .85; font-size: .9rem; }
+    main { max-width: 920px; margin: 24px auto; padding: 0 16px; display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); }
+    section { background: #fff; border: 1px solid var(--borde); border-radius: 10px; padding: 18px; }
+    h2 { margin-top: 0; font-size: 1.05rem; color: var(--azul); }
+    label { display: block; font-size: .85rem; margin: 10px 0 4px; }
+    input { width: 100%; padding: 9px 10px; border: 1px solid var(--borde); border-radius: 6px; font-size: .95rem; }
+    button { margin-top: 14px; padding: 9px 14px; border: 0; border-radius: 6px; background: var(--azul); color: #fff; font-size: .9rem; cursor: pointer; }
+    button.secundario { background: #fff; color: var(--azul); border: 1px solid var(--azul); }
+    button:disabled { opacity: .5; cursor: not-allowed; }
+    .estado { margin-top: 12px; font-size: .88rem; min-height: 1.2em; }
+    .error { color: var(--rojo); }
+    .ok { color: var(--verde); }
+    pre { background: #0f1720; color: #d6e2f0; padding: 12px; border-radius: 6px; overflow-x: auto; font-size: .8rem; white-space: pre-wrap; word-break: break-all; }
+    .ancho { grid-column: 1 / -1; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Acceso seguro con JSON Web Token</h1>
+    <p>Seguridad en el desarrollo de software · UNIMINUTO</p>
+  </header>
+
+  <main>
+    <section>
+      <h2>Registro</h2>
+      <form id="form-registro" autocomplete="off">
+        <label for="reg-nombre">Nombre</label>
+        <input id="reg-nombre" name="nombre" required minlength="2" maxlength="80">
+        <label for="reg-correo">Correo</label>
+        <input id="reg-correo" name="correo" type="email" required maxlength="254">
+        <label for="reg-clave">Clave (mínimo 8, letras y números)</label>
+        <input id="reg-clave" name="clave" type="password" required minlength="8" maxlength="72">
+        <button type="submit">Crear cuenta</button>
+      </form>
+      <p class="estado" id="estado-registro" role="status"></p>
+    </section>
+
+    <section>
+      <h2>Inicio de sesión</h2>
+      <form id="form-login">
+        <label for="log-correo">Correo</label>
+        <input id="log-correo" name="correo" type="email" required maxlength="254" autocomplete="username">
+        <label for="log-clave">Clave</label>
+        <input id="log-clave" name="clave" type="password" required minlength="8" maxlength="72" autocomplete="current-password">
+        <button type="submit">Ingresar</button>
+      </form>
+      <p class="estado" id="estado-login" role="status"></p>
+    </section>
+
+    <section class="ancho">
+      <h2>Recursos protegidos</h2>
+      <button id="btn-perfil" disabled>Ver mi perfil</button>
+      <button id="btn-admin" class="secundario" disabled>Listar usuarios (solo admin)</button>
+      <button id="btn-salir" class="secundario" disabled>Cerrar sesión</button>
+      <p class="estado" id="estado-privado" role="status"></p>
+      <pre id="salida">Inicie sesión para consultar los recursos protegidos.</pre>
+    </section>
+  </main>
+
+  <script>
+    'use strict';
+
+    // El token se guarda solo en memoria (no en localStorage): al cerrar
+    // o recargar la página se pierde y hay que iniciar sesión de nuevo.
+    let token = null;
+
+    const $ = (id) => document.getElementById(id);
+
+    // Se usa textContent (no innerHTML) para no interpretar HTML recibido (XSS)
+    function mostrarEstado(id, mensaje, tipo) {
+      const el = $(id);
+      el.textContent = mensaje;
+      el.className = 'estado ' + (tipo || '');
+    }
+
+    function actualizarBotones() {
+      const activo = Boolean(token);
+      $('btn-perfil').disabled = !activo;
+      $('btn-admin').disabled = !activo;
+      $('btn-salir').disabled = !activo;
+    }
+
+    async function llamarApi(ruta, opciones = {}) {
+      const cabeceras = { 'Content-Type': 'application/json' };
+      if (token) cabeceras.Authorization = 'Bearer ' + token;
+      const respuesta = await fetch(ruta, { ...opciones, headers: cabeceras });
+      const datos = await respuesta.json().catch(() => ({}));
+      return { estado: respuesta.status, datos };
+    }
+
+    function textoError(datos) {
+      if (Array.isArray(datos.errores)) return datos.errores.join('. ');
+      return datos.error || 'Ocurrió un error inesperado';
+    }
+
+    $('form-registro').addEventListener('submit', async (evento) => {
+      evento.preventDefault();
+      const cuerpo = {
+        nombre: $('reg-nombre').value,
+        correo: $('reg-correo').value,
+        clave: $('reg-clave').value,
+      };
+      const { estado, datos } = await llamarApi('/api/registro', { method: 'POST', body: JSON.stringify(cuerpo) });
+      if (estado === 201) {
+        mostrarEstado('estado-registro', datos.mensaje, 'ok');
+        evento.target.reset();
+      } else {
+        mostrarEstado('estado-registro', textoError(datos), 'error');
+      }
+    });
+
+    $('form-login').addEventListener('submit', async (evento) => {
+      evento.preventDefault();
+      const cuerpo = { correo: $('log-correo').value, clave: $('log-clave').value };
+      const { estado, datos } = await llamarApi('/api/login', { method: 'POST', body: JSON.stringify(cuerpo) });
+      if (estado === 200) {
+        token = datos.token;
+        mostrarEstado('estado-login', 'Bienvenido, ' + datos.nombre + '. El token vence en ' + datos.expiraEn + '.', 'ok');
+        $('salida').textContent = 'Token recibido (JWT):\n' + token;
+        evento.target.reset();
+      } else {
+        mostrarEstado('estado-login', textoError(datos), 'error');
+      }
+      actualizarBotones();
+    });
+
+    async function consultar(ruta) {
+      const { estado, datos } = await llamarApi(ruta);
+      if (estado === 200) {
+        mostrarEstado('estado-privado', 'Respuesta ' + estado + ': acceso permitido', 'ok');
+      } else {
+        mostrarEstado('estado-privado', 'Respuesta ' + estado + ': ' + textoError(datos), 'error');
+        if (estado === 401) { token = null; actualizarBotones(); }
+      }
+      $('salida').textContent = JSON.stringify(datos, null, 2);
+    }
+
+    $('btn-perfil').addEventListener('click', () => consultar('/api/perfil'));
+    $('btn-admin').addEventListener('click', () => consultar('/api/admin/usuarios'));
+    $('btn-salir').addEventListener('click', () => {
+      token = null;
+      actualizarBotones();
+      mostrarEstado('estado-privado', 'Sesión cerrada', 'ok');
+      $('salida').textContent = 'Inicie sesión para consultar los recursos protegidos.';
+    });
+  </script>
+</body>
+</html>
