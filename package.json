@@ -1,0 +1,24 @@
+{
+  "name": "proyecto-jwt-seguridad",
+  "version": "1.0.0",
+  "description": "Aplicación con autenticación y autorización mediante JSON Web Token (Seguridad en el desarrollo de software, UNIMINUTO)",
+  "main": "src/server.js",
+  "private": true,
+  "scripts": {
+    "start": "node src/server.js",
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "author": "Miguel Alejandro Moreno Mancilla",
+  "license": "UNLICENSED",
+  "dependencies": {
+    "bcryptjs": "^3.0.3",
+    "dotenv": "^18.0.10",
+    "express": "^5.3.0",
+    "express-rate-limit": "^8.7.5",
+    "jsonwebtoken": "^9.0.3",
+    "mysql2": "^3.26.1"
+  }
+}

@@ -1,0 +1,36 @@
+# Integración continua: en cada push o pull request a main se instalan
+# las dependencias exactas, se auditan y se ejecutan las pruebas.
+# Si algo falla, el cambio no se considera listo para desplegar.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+# Mínimo privilegio para el token del flujo
+permissions:
+  contents: read
+
+jobs:
+  pruebas:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Descargar el código
+        uses: actions/checkout@v4
+
+      - name: Configurar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Instalar dependencias exactas (package-lock.json)
+        run: npm ci
+
+      - name: Auditar dependencias vulnerables
+        run: npm audit --audit-level=high
+
+      - name: Ejecutar pruebas
+        run: npm test

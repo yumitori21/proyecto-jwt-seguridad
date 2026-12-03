@@ -1,0 +1,14 @@
+# Dependencias (se reinstalan con npm ci)
+node_modules/
+
+# Secretos y configuración local: NUNCA se suben al repositorio
+.env
+.env.*
+!.env.example
+
+# Registros y archivos del sistema
+*.log
+npm-debug.log*
+.DS_Store
+coverage/
+.vscode/
